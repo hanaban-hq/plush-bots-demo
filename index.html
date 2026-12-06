@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>plush-bots playground</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #141414; color: #eee; font: 15px/1.4 system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 80px; }
+  h2 { font-size: 13px; font-weight: 500; color: #777; margin: 40px 0 12px; }
+  .card { background: #1d1d1d; border: 1px solid #2a2a2a; border-radius: 22px; padding: 18px 22px; }
+  .row { display: flex; align-items: center; gap: 22px; padding: 10px 0; }
+  .row b { display: block; font-weight: 500; }
+  .row span { color: #8a8a8a; font-size: 14px; }
+  .stage { display: grid; grid-template-columns: 1fr 300px; gap: 20px; }
+  .preview { display: grid; place-items: center; min-height: 340px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .chips button { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 999px; background: #262626; color: #aaa; font-size: 13px; }
+  .chips button[aria-pressed="true"] { background: #3a3a3a; color: #fff; box-shadow: inset 0 0 0 1px #555; }
+  label { display: grid; grid-template-columns: 90px 1fr 40px; align-items: center; gap: 8px; font-size: 13px; color: #aaa; margin: 8px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+  .cell { display: grid; justify-items: center; gap: 4px; padding: 18px 0 10px; font-size: 12px; color: #888; }
+  .bar { display: flex; gap: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h2>Bots</h2>
+  <div class="card" style="max-width: 520px">
+    <div class="row"><canvas data-t="star"></canvas><div><b>Inbox manager</b><span>Inbox at zero, 5 drafts parked</span></div></div>
+    <div class="row"><canvas data-t="flower" data-s="working"></canvas><div><b>Talent scout</b><span>3 intros drafted in your voice</span></div></div>
+    <div class="row"><canvas data-t="ghost" data-s="sleeping"></canvas><div><b>Night shift</b><span>Back at 9:00</span></div></div>
+  </div>
+
+  <h2>Playground (마우스를 움직이거나 캐릭터를 눌러 보세요)</h2>
+  <div class="card stage">
+    <div class="preview"><canvas id="main"></canvas></div>
+    <div>
+      <div class="chips" id="types"></div>
+      <div class="chips" data-key="state"><button>awake</button><button>working</button><button>sleeping</button></div>
+      <div class="chips" data-key="shading"><button>fabric</button><button>plastic</button><button>smooth</button><button>flat</button></div>
+      <div class="chips" data-key="face"><button>eyes</button><button>smile</button><button>none</button></div>
+      <div class="chips" id="acts"><button data-a="jump">jump</button><button data-a="spin">spin</button><button data-a="smile">smile</button><button data-a="squeeze">squeeze</button></div>
+      <div class="chips" data-key="size"><button>160</button><button>96</button><button>64</button><button>32</button></div>
+      <label>색 <input type="color" id="color" /> <button id="reset" style="font-size:11px">기본</button></label>
+      <label>털 길이 <input type="range" id="furLength" min="0" max="2" step="0.05" value="2" /><output></output></label>
+      <label>뒤 빛 <input type="range" id="backLight" min="0" max="1" step="0.05" value="0.25" /><output></output></label>
+      <label>속도 <input type="range" id="speed" min="0.25" max="3" step="0.05" value="1" /><output></output></label>
+    </div>
+  </div>
+
+  <h2>All shapes</h2>
+  <div class="bar chips" id="allState"><button aria-pressed="true">awake</button><button>working</button><button>sleeping</button></div>
+  <div class="card grid" id="all"></div>
+</main>
+<!-- Always the freshly built library: the plain file name was served from the browser cache after a rebuild. -->
+<script>document.write('<script src="./plush-bots.js?v=' + Date.now() + '"><\/script>')</script>
+<script>
+;(() => {
+  const { createBot, BOT_TYPES, SHAPES } = PlushBots
+  // ?inspect=fabric shows every shape large and still, for checking details; &gaze=1,0 holds the look.
+  const inspect = new URLSearchParams(location.search).get('inspect')
+  if (inspect) {
+    document.body.innerHTML = '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:40px 0;padding:50px 20px"></div>'
+    BOT_TYPES.forEach((t) => {
+      const c = document.createElement('canvas')
+      const cell = document.createElement('div')
+      cell.style.cssText = 'display:grid;justify-items:center;gap:6px;color:#888;font-size:12px'
+      cell.append(c, t)
+      document.body.firstChild.append(cell)
+      const gaze = new URLSearchParams(location.search).get('gaze')
+      const bot = createBot(c, { type: t, size: 130, shading: inspect, paused: true })
+      if (gaze) bot.update({ gaze: gaze.split(',').map(Number) })
+    })
+    return
+  }
+
+  document.querySelectorAll('.row canvas').forEach((c) =>
+    createBot(c, { type: c.dataset.t, state: c.dataset.s || 'awake', size: 56 }),
+  )
+
+  const opts = { type: 'clover', size: 160, state: 'awake', shading: 'fabric', face: 'eyes' }
+  const main = createBot(document.getElementById('main'), opts)
+  const set = (patch) => { Object.assign(opts, patch); main.update(patch); paint() }
+
+  const types = document.getElementById('types')
+  BOT_TYPES.forEach((t) => {
+    const b = document.createElement('button')
+    b.textContent = t
+    b.onclick = () => { set({ type: t, color: undefined }); color.value = SHAPES[t].color }
+    types.append(b)
+  })
+  document.querySelectorAll('[data-key]').forEach((group) =>
+    group.querySelectorAll('button').forEach((b) => (b.onclick = () => {
+      const v = group.dataset.key === 'size' ? Number(b.textContent) : b.textContent
+      set({ [group.dataset.key]: v })
+    })),
+  )
+  const paint = () => {
+    types.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.textContent === opts.type))
+    document.querySelectorAll('[data-key]').forEach((g) =>
+      g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.textContent === String(opts[g.dataset.key]))),
+    )
+  }
+  const color = document.getElementById('color')
+  color.value = SHAPES.clover.color
+  color.oninput = () => set({ color: color.value })
+  document.getElementById('reset').onclick = () => { set({ color: undefined }); color.value = SHAPES[opts.type].color }
+  ;['furLength', 'backLight', 'speed'].forEach((id) => {
+    const el = document.getElementById(id)
+    const out = el.nextElementSibling
+    const on = () => { out.textContent = el.value; main.update({ [id]: Number(el.value) }) }
+    el.oninput = on
+    on()
+  })
+  paint()
+  document.querySelectorAll('#acts button').forEach((b) => (b.onclick = () => main[b.dataset.a]()))
+
+  const all = document.getElementById('all')
+  const bots = BOT_TYPES.map((t) => {
+    const cell = document.createElement('div')
+    cell.className = 'cell'
+    const c = document.createElement('canvas')
+    cell.append(c, t)
+    all.append(cell)
+    return createBot(c, { type: t, size: 72 })
+  })
+  const allState = document.getElementById('allState')
+  allState.querySelectorAll('button').forEach((b) => (b.onclick = () => {
+    allState.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b))
+    bots.forEach((bot) => bot.update({ state: b.textContent }))
+  }))
+})()
+</script>
+</body>
+</html>
