@@ -18,7 +18,14 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
   .chips button { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 999px; background: #262626; color: #aaa; font-size: 13px; }
   .chips button[aria-pressed="true"] { background: #3a3a3a; color: #fff; box-shadow: inset 0 0 0 1px #555; }
-  label { display: grid; grid-template-columns: 90px 1fr 40px; align-items: center; gap: 8px; font-size: 13px; color: #aaa; margin: 8px 0; }
+  .stage { grid-template-columns: 1fr 420px; }
+  .preview { position: sticky; top: 20px; align-self: start; min-height: 420px; }
+  .field { display: grid; grid-template-columns: 56px 1fr; gap: 12px; align-items: start; padding: 14px 0; border-top: 1px solid #2a2a2a; }
+  .field:first-child { border-top: 0; padding-top: 0; }
+  .field > h3 { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: #8a8a8a; }
+  .field .chips { margin: 0; }
+  .range { display: grid; grid-template-columns: 1fr 36px; align-items: center; gap: 8px; font-size: 13px; color: #aaa; }
+  @media (max-width: 760px) { .stage { grid-template-columns: 1fr; } .preview { position: static; min-height: 300px; } }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
   .cell { display: grid; justify-items: center; gap: 4px; padding: 18px 0 10px; font-size: 12px; color: #888; }
   .bar { display: flex; gap: 6px; }
@@ -37,16 +44,15 @@
   <div class="card stage">
     <div class="preview"><canvas id="main"></canvas></div>
     <div>
-      <div class="chips" id="types"></div>
-      <div class="chips" data-key="state"><button>awake</button><button>working</button><button>sleeping</button></div>
-      <div class="chips" data-key="shading"><button>fabric</button><button>plastic</button><button>smooth</button><button>flat</button></div>
-      <div class="chips" data-key="face"><button>eyes</button><button>smile</button><button>none</button></div>
-      <div class="chips" id="acts"><button data-a="jump">jump</button><button data-a="spin">spin</button><button data-a="smile">smile</button><button data-a="squeeze">squeeze</button></div>
-      <div class="chips" data-key="size"><button>160</button><button>96</button><button>64</button><button>32</button></div>
-      <label>색 <input type="color" id="color" /> <button id="reset" style="font-size:11px">기본</button></label>
-      <label>털 길이 <input type="range" id="furLength" min="0" max="2" step="0.05" value="2" /><output></output></label>
-      <label>뒤 빛 <input type="range" id="backLight" min="0" max="1" step="0.05" value="0.25" /><output></output></label>
-      <label>속도 <input type="range" id="speed" min="0.25" max="3" step="0.05" value="1" /><output></output></label>
+      <div class="field"><h3>캐릭터</h3><div class="chips" id="types"></div></div>
+      <div class="field"><h3>상태</h3><div class="chips" data-key="state"><button>awake</button><button>working</button><button>sleeping</button></div></div>
+      <div class="field"><h3>질감</h3><div class="chips" data-key="shading"><button>fabric</button><button>plastic</button><button>smooth</button><button>flat</button></div></div>
+      <div class="field"><h3>표정</h3><div class="chips" data-key="face"><button>eyes</button><button>smile</button><button>none</button></div></div>
+      <div class="field"><h3>크기</h3><div class="chips" data-key="size"><button>160</button><button>96</button><button>64</button><button>32</button></div></div>
+      <div class="field"><h3>동작</h3><div class="chips" id="acts"><button data-a="jump">jump</button><button data-a="spin">spin</button><button data-a="smile">smile</button><button data-a="squeeze">squeeze</button></div></div>
+      <div class="field"><h3>털 길이</h3><div class="range"><input type="range" id="furLength" min="0" max="2" step="0.05" value="2" /><output></output></div></div>
+      <div class="field"><h3>뒤 빛</h3><div class="range"><input type="range" id="backLight" min="0" max="1" step="0.05" value="0.25" /><output></output></div></div>
+      <div class="field"><h3>속도</h3><div class="range"><input type="range" id="speed" min="0.25" max="3" step="0.05" value="1" /><output></output></div></div>
     </div>
   </div>
 
@@ -58,7 +64,7 @@
 <script>document.write('<script src="./plush-bots.js?v=' + Date.now() + '"><\/script>')</script>
 <script>
 ;(() => {
-  const { createBot, BOT_TYPES, SHAPES } = PlushBots
+  const { createBot, BOT_TYPES } = PlushBots
   // ?inspect=fabric shows every shape large and still, for checking details; &gaze=1,0 holds the look.
   const inspect = new URLSearchParams(location.search).get('inspect')
   if (inspect) {
@@ -88,7 +94,7 @@
   BOT_TYPES.forEach((t) => {
     const b = document.createElement('button')
     b.textContent = t
-    b.onclick = () => { set({ type: t, color: undefined }); color.value = SHAPES[t].color }
+    b.onclick = () => set({ type: t })
     types.append(b)
   })
   document.querySelectorAll('[data-key]').forEach((group) =>
@@ -103,10 +109,6 @@
       g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.textContent === String(opts[g.dataset.key]))),
     )
   }
-  const color = document.getElementById('color')
-  color.value = SHAPES.clover.color
-  color.oninput = () => set({ color: color.value })
-  document.getElementById('reset').onclick = () => { set({ color: undefined }); color.value = SHAPES[opts.type].color }
   ;['furLength', 'backLight', 'speed'].forEach((id) => {
     const el = document.getElementById(id)
     const out = el.nextElementSibling
