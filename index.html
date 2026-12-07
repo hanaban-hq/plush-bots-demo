@@ -45,7 +45,7 @@
     <div class="row"><canvas data-t="ghost" data-s="sleeping"></canvas><div><b>Night shift</b><span>Back at 9:00</span></div></div>
   </div>
 
-  <h2>Playground (마우스를 움직이거나 캐릭터를 눌러 보세요)</h2>
+  <h2>Playground (마우스를 움직이거나 캐릭터를 눌러 보세요. 5초를 고르고 가만히 두면 잠들고, 움직이면 깹니다)</h2>
   <div class="card stage">
     <div class="preview"><canvas id="main"></canvas></div>
     <div>
@@ -54,6 +54,10 @@
       <div class="field"><h3>질감</h3><div class="chips" data-key="shading"><button>fabric</button><button>plastic</button><button>smooth</button><button>flat</button></div></div>
       <div class="field"><h3>표정</h3><div class="chips" data-key="face"><button>eyes</button><button>smile</button><button>none</button></div></div>
       <div class="field"><h3>크기</h3><div class="chips" data-key="size"><button>160</button><button>96</button><button>64</button><button>32</button></div></div>
+      <div class="field"><h3>따라보기</h3><div class="chips" data-key="followRadius"><button data-v="4.5">가까이만</button><button data-v="&quot;viewport&quot;">화면 전체</button></div></div>
+      <div class="field"><h3>혼자 놀기</h3><div class="chips" data-key="playful"><button data-v="true">뛰기·돌기·표정</button><button data-v="&quot;face&quot;">표정만</button><button data-v="false">안 함</button></div></div>
+      <div class="field"><h3>잠들기</h3><div class="chips" data-key="sleepAfter"><button data-v="300000">5분</button><button data-v="60000">1분</button><button data-v="5000">5초</button><button data-v="0">안 잠</button></div></div>
+      <div class="field"><h3>깰 때</h3><div class="chips" data-key="wakeHop"><button data-v="false">그냥</button><button data-v="true">뛰거나 돌기</button></div></div>
       <div class="field"><h3>동작</h3><div class="chips" id="acts"><button data-a="jump">jump</button><button data-a="spin">spin</button><button data-a="smile">smile</button><button data-a="squeeze">squeeze</button></div></div>
       <div class="field"><h3>털 길이</h3><div class="range"><input type="range" id="furLength" min="0" max="2" step="0.05" value="2" /><output></output></div></div>
       <div class="field"><h3>뒤 빛</h3><div class="range"><input type="range" id="backLight" min="0" max="1" step="0.05" value="0.25" /><output></output></div></div>
@@ -91,7 +95,7 @@
     createBot(c, { type: c.dataset.t, state: c.dataset.s || 'awake', size: 56 }),
   )
 
-  const opts = { type: 'clover', size: 160, state: 'awake', shading: 'fabric', face: 'eyes' }
+  const opts = { type: 'clover', size: 160, state: 'awake', shading: 'fabric', face: 'eyes', followRadius: 4.5, playful: true, sleepAfter: 300000, wakeHop: false }
   const main = createBot(document.getElementById('main'), opts)
   const set = (patch) => { Object.assign(opts, patch); main.update(patch); paint() }
 
@@ -104,14 +108,15 @@
   })
   document.querySelectorAll('[data-key]').forEach((group) =>
     group.querySelectorAll('button').forEach((b) => (b.onclick = () => {
-      const v = group.dataset.key === 'size' ? Number(b.textContent) : b.textContent
-      set({ [group.dataset.key]: v })
+      set({ [group.dataset.key]: val(b, group) })
     })),
   )
+  // A chip's value: JSON in data-v (numbers, booleans, 'viewport'), else its size or its text.
+  const val = (b, group) => (b.dataset.v !== undefined ? JSON.parse(b.dataset.v) : group.dataset.key === 'size' ? Number(b.textContent) : b.textContent)
   const paint = () => {
     types.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.textContent === opts.type))
     document.querySelectorAll('[data-key]').forEach((g) =>
-      g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.textContent === String(opts[g.dataset.key]))),
+      g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', val(b, g) === opts[g.dataset.key])),
     )
   }
   ;['furLength', 'backLight', 'speed'].forEach((id) => {
