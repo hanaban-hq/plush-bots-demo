@@ -57,6 +57,7 @@
       <div class="field"><h3>혼자 놀기</h3><div class="chips" data-key="playful"><button data-v="true">뛰기·돌기·표정</button><button data-v="&quot;face&quot;">표정만</button><button data-v="false">안 함</button></div></div>
       <div class="field"><h3>잠들기</h3><div class="chips" data-key="sleepAfter"><button data-v="300000">5분</button><button data-v="60000">1분</button><button data-v="5000">5초</button><button data-v="0">안 잠</button></div></div>
       <div class="field"><h3>깰 때</h3><div class="chips" data-key="wakeHop"><button data-v="false">그냥</button><button data-v="true">뛰거나 돌기</button></div></div>
+      <div class="field"><h3>움직임</h3><div class="chips" id="motion"><button data-v="{&quot;calm&quot;:false,&quot;paused&quot;:false}">자유롭게</button><button data-v="{&quot;calm&quot;:true,&quot;paused&quot;:false}">눈만 깜빡임</button><button data-v="{&quot;calm&quot;:true,&quot;paused&quot;:true}">완전 정지</button></div></div>
       <div class="field"><h3>동작</h3><div class="chips" id="acts"><button data-a="jump">jump</button><button data-a="spin">spin</button><button data-a="smile">smile</button><button data-a="squeeze">squeeze</button></div></div>
       <div class="field"><h3>털 길이</h3><div class="range"><input type="range" id="furLength" min="0" max="2" step="0.05" value="2" /><output></output></div></div>
       <div class="field"><h3>뒤 빛</h3><div class="range"><input type="range" id="backLight" min="0" max="1" step="0.05" value="0.25" /><output></output></div></div>
@@ -94,7 +95,7 @@
     createBot(c, { type: c.dataset.t, state: c.dataset.s || 'awake', size: 56 }),
   )
 
-  const opts = { type: 'clover', size: 160, state: 'awake', shading: 'fabric', face: 'eyes', followRadius: 4.5, playful: true, sleepAfter: 300000, wakeHop: false }
+  const opts = { type: 'clover', size: 160, state: 'awake', shading: 'fabric', face: 'eyes', followRadius: 4.5, playful: true, sleepAfter: 300000, wakeHop: false, calm: false, paused: false }
   const main = createBot(document.getElementById('main'), opts)
   const set = (patch) => { Object.assign(opts, patch); main.update(patch); paint() }
 
@@ -110,9 +111,13 @@
       set({ [group.dataset.key]: val(b, group) })
     })),
   )
+  // One chip, two options.
+  const motion = [...document.querySelectorAll('#motion button')]
+  motion.forEach((b) => (b.onclick = () => set(JSON.parse(b.dataset.v))))
   // A chip's value: JSON in data-v (numbers, booleans, 'viewport'), else its size or its text.
   const val = (b, group) => (b.dataset.v !== undefined ? JSON.parse(b.dataset.v) : group.dataset.key === 'size' ? Number(b.textContent) : b.textContent)
   const paint = () => {
+    motion.forEach((b) => b.setAttribute('aria-pressed', Object.entries(JSON.parse(b.dataset.v)).every(([k, v]) => opts[k] === v)))
     types.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.textContent === opts.type))
     document.querySelectorAll('[data-key]').forEach((g) =>
       g.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', val(b, g) === opts[g.dataset.key])),
